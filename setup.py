@@ -33,7 +33,7 @@ class py2app_with_vendor(py2app):
 APP = ["menubar_app.py"]
 OPTIONS = {
     "argv_emulation": False,
-    "includes": ["rumps", "serial", "PIL"],
+    "includes": ["rumps", "serial", "serial.tools.list_ports_osx", "PIL"],
     "packages": ["PIL"],
     # Trim ~14 MB of stdlib + tooling we don't use at runtime. SSL/hashlib are
     # only pulled in by network code; this app talks to a local USB serial

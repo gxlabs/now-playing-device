@@ -9,7 +9,6 @@ detects the ESP32 over USB, pushes JSON state + RGB565 artwork, and forwards
 touch commands back as media controls.
 """
 import base64
-import glob
 import inspect
 import io
 import json
@@ -26,6 +25,7 @@ import AppKit
 import objc
 import rumps
 import serial
+from serial.tools import list_ports
 from Foundation import NSBundle
 from PIL import Image, ImageDraw
 
@@ -329,9 +329,26 @@ def send_heartbeat(port, lock):
 _ACK_RE = re.compile(rb"NP:ACK(?::(\d+))?")
 
 
+# Both boards talk over the ESP32's built-in USB Serial/JTAG controller, whose
+# descriptor is fixed in silicon: Espressif's vendor ID and the "USB JTAG/serial
+# debug unit" product ID. Only ports with that ID are probed, so the app never
+# opens or writes to anyone else's serial device. The ping still decides,
+# because any other ESP32 dev board on USB Serial/JTAG has the same ID.
+ESPRESSIF_VID = 0x303A
+USB_SERIAL_JTAG_PID = 0x1001
+
+
+def _candidate_ports():
+    return [
+        p.device for p in list_ports.comports()
+        if p.vid == ESPRESSIF_VID and p.pid == USB_SERIAL_JTAG_PID
+        and p.device.startswith("/dev/cu.")
+    ]
+
+
 def find_device():
     """Return (path, art_size) for the first device that answers, else None."""
-    for path in glob.glob("/dev/cu.usbmodem*"):
+    for path in _candidate_ports():
         try:
             port = serial.Serial(
                 path, 115200, timeout=0.5, write_timeout=WRITE_TIMEOUT_S
